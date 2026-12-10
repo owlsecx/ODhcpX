@@ -1,0 +1,13 @@
+#!/usr/bin/env xdg-open
+
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ODhcpX
+Comment=Offline DHCP / IPv6-RA server configuration auditor (dhcpd, Kea, dnsmasq, radvd)
+Exec=ODhcpX
+Icon=/usr/share/icons/Owl.png
+Terminal=true
+Categories=ONet;
+Keywords=ODhcpX;owlsec;security;network;dhcp;kea;dnsmasq;radvd;ipv6;rogue;
+StartupNotify=true

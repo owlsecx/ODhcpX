@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# ODhcpX runtime output
+ODhcpX/
+odhcpx-report-*
+
+# compiled binary
+ODhcpX
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
