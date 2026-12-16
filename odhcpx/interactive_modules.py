@@ -192,5 +192,5 @@ def module_about() -> None:
     print()
     table(["Field", "Value"], [["Version", f"{__version__} — Professional Edition"],
                                ["Author", __author__], ["Website", __website__],
-                               ["License", "MIT"], ["Rules", str(len(RULES))],
+                               ["License", "GPL-3.0"], ["Rules", str(len(RULES))],
                                ["Config", str(_CONFIG_FILE)], ["Mode", "read-only, stdlib only"]])
