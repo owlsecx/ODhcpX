@@ -8,7 +8,7 @@ version = "1.0"
 description = "Offline DHCP / IPv6-RA server configuration auditor — ISC dhcpd, ISC Kea, dnsmasq, radvd — with CWE/ATT&CK mapping, grading and SARIF"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "GPL-3.0" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "khaled.s.haddad" }]
 keywords = ["dhcp", "kea", "dnsmasq", "radvd", "ipv6", "rogue", "sarif", "owlsec"]
 classifiers = [
