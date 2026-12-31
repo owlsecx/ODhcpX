@@ -360,7 +360,7 @@ def audit_kea(path: str, ctx: Ctx) -> Dict[str, Any]:
         res["errors"].append(why)
         res["findings"].append(mk("GEN-003", path, 0, why))
         return res
-    has_secret = bool(re.search(r'(?i)"(password|secret)"\s*:\s*"[^"]+', text))
+    has_secret = bool(re.search(r'(?i)"(password|secret)"\s*:\s*"[^"]+', strip_json_comments(text)))
     res["findings"].extend(file_checks(p, text, has_secret))
     try:
         data = json.loads(strip_json_comments(text))

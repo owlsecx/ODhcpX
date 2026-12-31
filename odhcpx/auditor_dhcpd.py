@@ -124,7 +124,9 @@ def audit_dhcpd(path: str, ctx: Ctx) -> Dict[str, Any]:
     # ── authoritative ──
     auth = [n for n in stmts if n.kw == "authoritative"]
     not_auth = [n for n in stmts if n.kw == "not" and len(n.t) > 1 and n.t[1].lower() == "authoritative"]
-    if not auth:
+    # DHCPNAK and DHCPREQUEST are DHCPv4 only; a dhcpd6.conf has nothing to set there
+    v6_only = any(b.kw == "subnet6" for b in blocks) and not any(b.kw == "subnet" for b in blocks)
+    if not auth and not v6_only:
         ev = not_auth[0].text() if not_auth else "(no 'authoritative;' statement)"
         F.append(mk("DHCPD-001", fname(not_auth[0]) if not_auth else path,
                     not_auth[0].line if not_auth else 0, ev))
@@ -154,7 +156,7 @@ def audit_dhcpd(path: str, ctx: Ctx) -> Dict[str, Any]:
                 if "md5" in k["alg"]:
                     F.append(mk("DHCPD-017", fname(k["node"]), k["node"].line,
                                 f"key {kname} algorithm {k['alg']}"))
-            else:
+            elif not any(f["rule"] == "DHCPD-031" for f in F):   # it may be in an unread include
                 F.append(mk("DHCPD-016", fname(omapi_key[0]), omapi_key[0].line,
                             f"omapi-key {kname} references undefined key",
                             detail="OMAPI references a key that is not defined; dhcpd will "
@@ -224,7 +226,7 @@ def audit_dhcpd(path: str, ctx: Ctx) -> Dict[str, Any]:
                         F.append(mk("DHCPD-007", fname(n), n.line, n.text()))
                         break
     olpc = [n for n in stmts if n.kw == "one-lease-per-client"]
-    if not olpc or olpc[-1].arg(1).lower() in ("false", "off"):
+    if not v6_only and (not olpc or olpc[-1].arg(1).lower() in ("false", "off")):
         F.append(mk("DHCPD-023", fname(olpc[-1]) if olpc else path, olpc[-1].line if olpc else 0,
                     olpc[-1].text() if olpc else "(not set — default false)"))
 

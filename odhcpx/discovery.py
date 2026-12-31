@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .presence import path_entries, path_is_dir, path_is_file
 import os
 import re
 from pathlib import Path
@@ -75,7 +76,7 @@ def discover(root: str, max_depth: int = 5) -> List[Tuple[str, str]]:
     rp = Path(root)
     for srv, rel in _KNOWN_LOCATIONS:
         p = rp / rel
-        if p.is_file():
+        if path_is_file(p):
             rpath = str(p.resolve())
             if rpath not in seen:
                 seen.add(rpath); found.append((srv, str(p)))
@@ -83,7 +84,7 @@ def discover(root: str, max_depth: int = 5) -> List[Tuple[str, str]]:
     if str(rp.resolve()) != "/":
         starts.append(rp)
     for st in starts:
-        if not st.is_dir():
+        if not path_is_dir(st):
             continue
         base_depth = len(st.parts)
         for dirpath, dirnames, filenames in os.walk(st, followlinks=False):
@@ -104,8 +105,8 @@ def discover(root: str, max_depth: int = 5) -> List[Tuple[str, str]]:
     # stand-alone dnsmasq.d snippets only if no main dnsmasq.conf includes them
     if not any(s == "dnsmasq" for s, _ in found):
         dd = rp / "etc" / "dnsmasq.d"
-        if dd.is_dir():
-            for p in sorted(dd.iterdir()):
-                if p.is_file() and sniff(p) == "dnsmasq":
+        if path_is_dir(dd):
+            for p in sorted(path_entries(dd)):
+                if path_is_file(p) and sniff(p) == "dnsmasq":
                     found.append(("dnsmasq", str(p)))
     return found

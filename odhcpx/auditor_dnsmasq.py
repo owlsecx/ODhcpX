@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .presence import path_entries, path_is_file
 import ipaddress
 import re
 from pathlib import Path
@@ -55,7 +56,7 @@ def _dnsmasq_load(path: Path, ctx: Ctx, depth: int, res: Dict[str, Any]) -> List
             exts = [x[1:] for x in filt if x.startswith("*")]
             excl = [x for x in filt if not x.startswith("*")]
             try:
-                files = sorted(x for x in d.iterdir() if x.is_file())
+                files = sorted(x for x in path_entries(d) if path_is_file(x))
             except OSError:
                 files = []
             for fp in files:

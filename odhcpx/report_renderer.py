@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .accepted import accepted_text
 import os
 from typing import Any, Dict, List
 
@@ -81,3 +82,4 @@ def render_report(report: Dict[str, Any], min_sev: str = "info", show_fix: bool 
         section("Top remediation actions")
         for i, f in enumerate(acts, 1):
             print(f"  {color(str(i) + '.', C.GREEN)} {color(f['rule'], C.CYAN)} {f['fix']}")
+    print(accepted_text(report), end="")

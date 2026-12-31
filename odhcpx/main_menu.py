@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .interactive_modules import module_compare
 import sys
 import time
 from typing import List, Tuple
@@ -31,6 +32,7 @@ _MENU_ITEMS: List[Tuple[str, str, str, str]] = [
     ("9", C.MAGENTA, "Hardened templates",    "secure baseline configs"),
     ("L", C.BLUE,    "Last report",           "re-display / export"),
     ("D", C.BLUE,    "Demo / self-test",      "weak vs hardened sets"),
+    ("C", C.BLUE,    "Compare reports",       "what is new, what was resolved"),
     ("S", C.YELLOW,  "Settings",              ""),
     ("A", C.YELLOW,  "About",                 ""),
     ("X", C.RED,     "Exit",                  ""),
@@ -39,7 +41,7 @@ _MENU_ITEMS: List[Tuple[str, str, str, str]] = [
 _DISPATCH = {
     "1": module_dhcpd, "2": module_kea, "3": module_dnsmasq, "4": module_radvd,
     "5": module_discover, "6": module_scan, "7": module_rules, "8": module_explain,
-    "9": module_templates, "L": module_last, "D": module_demo, "S": module_settings,
+    "9": module_templates, "L": module_last, "D": module_demo, "C": module_compare, "S": module_settings,
     "A": module_about,
 }
 

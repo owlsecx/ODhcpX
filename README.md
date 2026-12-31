@@ -4,17 +4,17 @@
 ISC dhcpd · ISC Kea · dnsmasq · radvd · hardened templates · SARIF</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000" alt="Platform Linux"/>
-  <img src="https://img.shields.io/badge/Category-ONetwork-0a0a0a?style=flat-square&labelColor=b30000" alt="Category ONetwork"/>
-  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
-  <img src="https://img.shields.io/badge/Python-3.8%2B-0a0a0a?style=flat-square&labelColor=b30000" alt="Python 3.8+"/>
-  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000" alt="Deps stdlib only"/>
-  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-ONetwork-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Python-3.8%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/ODhcpX/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/ODhcpX/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
@@ -58,10 +58,13 @@ maps each issue to CWE/ATT&CK and spits out SARIF for CI. That's ODhcpX.
 - **Mapping & scoring** — CWE + MITRE ATT&CK, severity, remediation, 0–100 score and A+…F grade
 - **Auto-discovery** under a root (offline images / mounted rootfs / live `/`)
 - **Secret masking** — keys and passwords never appear in output or exports
-- **Exports** — TXT / Markdown / JSON / CSV / **SARIF 2.1.0**
+- **Exports** — HTML / TXT / Markdown / JSON / CSV / **SARIF 2.1.0**
 - **Hardened templates** for all four daemons
 - **Built-in self-test** (`--demo`) with a secret-leak check
 - Interactive menu **+** non-interactive CLI, strictly **read-only**
+- **Accepted findings** — a JSON list with reason and end date keeps known exceptions out of the score
+- **Comparison** — what is new and what was resolved since an earlier report
+- **No false A** — a file without any DHCP / router-advertisement setting is refused instead of graded
 
 ---
 
@@ -76,7 +79,7 @@ maps each issue to CWE/ATT&CK and spits out SARIF for CI. That's ODhcpX.
 ## 📥 Install / Download
 
 **Prebuilt Linux x86-64 binary** — download `ODhcpX` from the
-[v1.0 release](https://github.com/owlsecx/ODhcpX/releases/tag/v1.0):
+[v2.0.0 release](https://github.com/owlsecx/ODhcpX/releases/tag/v2.0.0):
 
 ```bash
 chmod +x ODhcpX
@@ -108,7 +111,25 @@ ODhcpX --explain KEA-023
 ODhcpX --template radvd > radvd.conf.hardened
 ODhcpX --demo                                           # self-test (exit 3 on a miss)
 ODhcpX --version
+ODhcpX --root ./image -o report.html                # the file name decides the format
+ODhcpX --root ./image --accept accepted.json        # known exceptions, see below
+ODhcpX --root ./image --baseline old.json           # new and resolved findings
+ODhcpX --compare old.json new.json -o diff.html     # two saved reports
 ```
+
+Exit codes: `0` done, `1` error or a file that is not a DHCP / router-advertisement configuration, `2` the
+`--fail-on` level was reached (with a comparison: by a new finding), `3` the self-test failed.
+
+### Accepted findings
+
+```json
+[
+  {"rule": "DHCPD-007", "where": "*", "reason": "decided by the team", "expires": "2027-06-30"}
+]
+```
+
+`where` is compared with the file, `file:line`, the target and the evidence of a finding and may
+use `*` and `?`; `expires` is optional. Accepted findings leave the score but stay listed.
 
 `--help` lists every option.
 
@@ -154,6 +175,13 @@ odhcpx/rule_views.py
 odhcpx/scoring.py
 odhcpx/secret_masking.py
 odhcpx/self_test.py
+odhcpx/accepted.py
+odhcpx/compare.py
+odhcpx/html_report.py
+odhcpx/htmlkit.py
+odhcpx/interrupt.py
+odhcpx/recognise.py
+odhcpx/view.py
 odhcpx/ui_primitives.py
 ```
 

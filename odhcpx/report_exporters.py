@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .accepted import accepted_text
+from .html_report import report_to_html
 import csv
 import io
 import json
@@ -35,7 +37,7 @@ def report_to_txt(report: Dict[str, Any], min_sev: str = "info") -> str:
               f"  Location : {loc}", f"  Mapping  : {f['cwe']} | MITRE ATT&CK {f['mitre']}",
               f"  Evidence : {f['evidence']}", f"  Detail   : {f['detail']}",
               f"  Fix      : {f['fix']}", ""]
-    return "\n".join(L) + "\n"
+    return "\n".join(L) + "\n" + accepted_text(report)
 
 
 def _md_esc(s: str) -> str:
@@ -58,7 +60,7 @@ def report_to_md(report: Dict[str, Any], min_sev: str = "info") -> str:
     for f in fs:
         L += [f"### {f['rule']} — {f['title']}", "", f"*Severity:* {f['severity']}  ",
               f"*Evidence:* `{_md_esc(f['evidence'])}`  ", "", f["detail"], "", f"**Fix:** {f['fix']}", ""]
-    return "\n".join(L) + "\n"
+    return "\n".join(L) + "\n" + accepted_text(report, "md")
 
 
 def report_to_json(report: Dict[str, Any], min_sev: str = "info") -> str:
@@ -121,4 +123,6 @@ def report_to_sarif(report: Dict[str, Any], min_sev: str = "info") -> str:
 
 
 EXPORTERS = {"txt": (report_to_txt, ".txt"), "md": (report_to_md, ".md"), "json": (report_to_json, ".json"),
-             "csv": (report_to_csv, ".csv"), "sarif": (report_to_sarif, ".sarif")}
+             "csv": (report_to_csv, ".csv"), "sarif": (report_to_sarif, ".sarif"),
+    "html": (report_to_html, ".html"),
+}

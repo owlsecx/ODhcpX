@@ -1,5 +1,16 @@
 from __future__ import annotations
 
+from .recognise import why_unknown
+from .presence import denied_notes
+from .compare import show_diff
+from .compare import read_report
+from .compare import compare_reports
+from .accepted import apply_accepted
+from .accepted import load_accepted
+from .colour_design_system import _strip_ansi
+import io
+import contextlib
+from .presence import path_is_dir, path_is_file
 import argparse
 import json
 import sys
@@ -32,6 +43,9 @@ _EPILOG = """examples:
   ODhcpX --scan --min-severity medium --fail-on high   (exit 2 on hit)
   ODhcpX --list-rules | ODhcpX --explain KEA-023
   ODhcpX --template radvd > radvd.conf.hardened
+  ODhcpX --root /mnt/image -o report.html --accept accepted.json
+  ODhcpX --root /mnt/image --baseline old.json        what is new, what was resolved
+
   ODhcpX --demo                                       self-test (exit 3 on miss)
 """
 
@@ -66,9 +80,13 @@ def build_parser() -> argparse.ArgumentParser:
                                                 "also maps absolute in-config paths onto DIR")
     g.add_argument("--scan", action="store_true", help="auto-discover on this system (/)")
     o = ap.add_argument_group("output")
-    o.add_argument("--format", "-f", choices=list(EXPORTERS) + ["console"], default="console")
+    o.add_argument("--format", "-f", choices=list(EXPORTERS) + ["console"])
     o.add_argument("-o", "--output", metavar="FILE", help="write report to FILE")
     o.add_argument("--min-severity", choices=SEVERITIES, default=None)
+    o.add_argument("--accept", metavar="FILE", help="JSON list of accepted findings (see the README)")
+    o.add_argument("--baseline", metavar="OLD.json",
+                        help="audit, then show what is new and what was resolved since a saved report")
+    o.add_argument("--compare", nargs=2, metavar=("OLD.json", "NEW.json"), help="compare two saved reports")
     o.add_argument("--fail-on", choices=SEVERITIES + ["none"], default=None,
                    help="exit 2 if any finding at/above this severity")
     o.add_argument("--score", action="store_true", help="print score/grade only")
@@ -89,6 +107,15 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
         set_no_color(True)
     min_sev = args.min_severity or CONFIG.get("min_severity", "info")
     fail_on = args.fail_on or CONFIG.get("fail_on", "none")
+    by_name = Path(args.output).suffix.lower().lstrip(".") if args.output else ""
+    fmt = args.format or (by_name if by_name in EXPORTERS else "console")
+    if args.compare:
+        try:
+            diff = compare_reports(*(read_report(p) for p in args.compare))
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, "txt" if fmt == "console" else fmt, args.output, args.fail_on or CONFIG.get("fail_on", "none"), _emit)
     if args.list_rules:
         if args.format == "json":
             return _emit(json.dumps([rule_meta(r) for r in RULES], indent=2), args.output)
@@ -104,17 +131,22 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     if args.template:
         return _emit(render_template(args.template) or "", args.output)
     if args.demo:
-        return run_demo(verbose=True)
+        if not args.output:
+            return run_demo(verbose=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run_demo(verbose=True)
+        return _emit(_strip_ansi(buf.getvalue()), args.output) or rc
     targets: List[Tuple[str, str]] = []
     for srv in ("dhcpd", "kea", "dnsmasq", "radvd"):
         for f in getattr(args, srv):
-            if not Path(f).is_file():
+            if not path_is_file(Path(f)):
                 print(f"[-] not a file: {f}", file=sys.stderr)
                 return 1
             targets.append((srv, f))
     root: Optional[str] = None
     if args.root:
-        if not Path(args.root).is_dir():
+        if not path_is_dir(Path(args.root)):
             print(f"[-] not a directory: {args.root}", file=sys.stderr)
             return 1
         root = args.root
@@ -128,20 +160,45 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
             return 0
         build_parser().print_help()
         return 1
+    named = set(args.dhcpd + args.kea + args.dnsmasq + args.radvd)
+    skipped = [(p, why) for _, p in targets for why in [why_unknown(p)] if why]
+    for p, why in skipped:
+        print(("[ERROR] " if p in named else "[!] skipped, ") + f"not graded: {p} ({why})", file=sys.stderr)
+    targets = [t for t in targets if t[1] not in dict(skipped)]
+    if not targets:
+        return 1
+    accepted = []
+    if args.accept or CONFIG.get("accept_file"):
+        try:
+            accepted = load_accepted(args.accept or CONFIG["accept_file"])
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
     report = run_audit(targets, root=root)
+    if accepted:
+        report = apply_accepted(report, accepted)
+    report.update(min_severity=min_sev, notes=denied_notes())
+    for note in report["notes"]:
+        print(f"[!] {note}", file=sys.stderr)
+    if args.baseline:
+        try:
+            diff = compare_reports(read_report(args.baseline), report)
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, "txt" if fmt == "console" else fmt, args.output, args.fail_on or CONFIG.get("fail_on", "none"), _emit)
     if args.score:
         _emit(f"{report['score']}/100 {report['grade']}  " +
               " ".join(f"{k}={v}" for k, v in report["counts"].items()), args.output)
-    elif args.format == "console" and not args.output:
+    elif fmt == "console" and not args.output:
         if not no_color():
             banner()
         render_report(report, min_sev, not args.no_fix)
     else:
-        fmt = "txt" if args.format == "console" else args.format
-        rc = _emit(EXPORTERS[fmt][0](report, min_sev), args.output)
+        rc = _emit(EXPORTERS["txt" if fmt == "console" else fmt][0](report, min_sev), args.output)
         if rc:
             return rc
     if fail_triggered(report, fail_on):
         print(f"[!] findings at or above '{fail_on}' — exit 2", file=sys.stderr)
         return 2
-    return 0
+    return 1 if any(p in named for p, _ in skipped) else 0

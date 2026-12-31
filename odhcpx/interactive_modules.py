@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+from .compare import DIFF_FORMATS, compare_reports, read_report, render_diff
+from .recognise import why_unknown
+from .presence import denied_notes
+from .accepted import load_accepted
+from .accepted import apply_accepted
+from .presence import path_is_dir, path_is_file
 import os
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -32,14 +38,27 @@ def _ask_path(prompt: str, must_dir: bool = False) -> Optional[str]:
     if not raw:
         err("No path entered."); return None
     p = Path(raw).expanduser()
-    if must_dir and not p.is_dir():
+    if must_dir and not path_is_dir(p):
         err(f"Not a directory: {p}"); return None
-    if not must_dir and not p.is_file():
+    if not must_dir and not path_is_file(p):
         err(f"Not a file: {p}"); return None
     return str(p)
 
 
+def _without_accepted(rep: Dict[str, Any]) -> Dict[str, Any]:
+    """Leave out what the list of the settings accepts, and say what could not be read."""
+    if CONFIG.get("accept_file"):
+        try:
+            rep = apply_accepted(rep, load_accepted(CONFIG["accept_file"]))
+        except (OSError, ValueError) as e:
+            err("Accepted list not used: " + str(e))
+    for note in denied_notes():
+        warn(note)
+    return dict(rep, min_severity=CONFIG.get("min_severity", "info"))
+
+
 def _present(report: Dict[str, Any]) -> None:
+    report = _without_accepted(report)
     _LAST["report"] = report
     render_report(report, CONFIG.get("min_severity", "info"), bool(CONFIG.get("show_fix", True)))
     offer_export(report, CONFIG.get("min_severity", "info"))
@@ -49,6 +68,10 @@ def _audit_single(server: str, title: str) -> None:
     print_header(title)
     path = _ask_path(f"Path to {SERVERS[server]} config")
     if not path:
+        return
+    why = why_unknown(path)
+    if why:
+        err(f"Not graded: {path} ({why})")
         return
     root = ask("Offline root for referenced paths (blank = live /)", "")
     report = spinner_run(lambda: run_audit([(server, path)], root=root or None), "auditing")
@@ -147,6 +170,23 @@ def module_last() -> None:
 
 def module_demo() -> None:
     run_demo(verbose=True)
+
+
+def module_compare() -> None:
+    print_header("Compare two reports")
+    info("Two JSON reports of ODhcpX; a line that only moved is no difference.")
+    old = ask("Older report")
+    new = ask("Newer report") if old else ""
+    if not new:
+        err("No path entered.")
+        return
+    try:
+        diff = compare_reports(read_report(old), read_report(new))
+    except (OSError, ValueError) as e:
+        err(str(e))
+        return
+    render_diff(diff)
+    offer_save(DIFF_FORMATS["html"](diff), "odhcpx-comparison.html")
 
 
 def module_settings() -> None:

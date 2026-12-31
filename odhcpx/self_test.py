@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .presence import path_exists
 import json
 import os
 import shutil
@@ -273,7 +274,7 @@ def run_demo(verbose: bool = True) -> int:
             rc = 3
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-        if not tmp.exists():
+        if not path_exists(tmp):
             info("Temporary demo files removed.")
     print()
     if rc == 0:
